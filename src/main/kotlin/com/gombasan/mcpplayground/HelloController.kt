@@ -1,4 +1,4 @@
-package com.example.mcp
+package com.gombasan.mcpplayground
 
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.RequestParam

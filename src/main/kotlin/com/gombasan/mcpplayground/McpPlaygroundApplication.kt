@@ -1,4 +1,4 @@
-package com.example.mcp
+package com.gombasan.mcpplayground
 
 import org.springframework.boot.autoconfigure.SpringBootApplication
 import org.springframework.boot.runApplication

@@ -1,4 +1,4 @@
-package com.example.mcp.domain
+package com.gombasan.mcpplayground.domain
 
 /** AI와 나눈 대화에서 주제별로 남기고 싶은 내용을 정리한 기록. */
 data class ConversationNote(

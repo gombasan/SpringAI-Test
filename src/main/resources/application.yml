@@ -1,0 +1,19 @@
+spring:
+  application:
+    name: mcp-playground
+  ai:
+    mcp:
+      server:
+        name: conversation-notes
+        version: "0.0.1"
+        type: SYNC
+        protocol: STREAMABLE
+        streamable-http:
+          mcp-endpoint: /mcp
+
+server:
+  address: 127.0.0.1
+
+conversation:
+  notes:
+    directory: ./data/notes

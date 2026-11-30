@@ -36,8 +36,8 @@ curl 'http://localhost:8080/api/hello?name=Spring'
 
 ## 코드를 읽는 순서
 
-1. `src/main/kotlin/com/example/mcp/McpPlaygroundApplication.kt`: `fun main`은 실행 진입점이며, `runApplication`으로 서버를 시작합니다.
-2. `src/main/kotlin/com/example/mcp/HelloController.kt`: `fun`은 함수, `name: String`은 매개변수와 타입, `$name`은 문자열 템플릿입니다.
+1. `src/main/kotlin/com/gombasan/mcpplayground/McpPlaygroundApplication.kt`: `fun main`은 실행 진입점이며, `runApplication`으로 서버를 시작합니다.
+2. `src/main/kotlin/com/gombasan/mcpplayground/HelloController.kt`: `fun`은 함수, `name: String`은 매개변수와 타입, `$name`은 문자열 템플릿입니다.
 3. 같은 파일의 `HelloResponse`: `data class`는 데이터를 담는 클래스로, `val`은 다시 대입할 수 없는 프로퍼티입니다. 응답은 JSON으로 변환됩니다.
 4. `build.gradle.kts`: Kotlin 문법으로 플러그인, 의존성, Java 버전을 설정합니다.
 
@@ -99,3 +99,22 @@ AI가 아래 인자로 도구를 호출합니다.
 빈 주제 입력 거부를 검증합니다. 테스트 파일은 임시 디렉터리에만 저장합니다.
 
 참고: [Spring AI MCP 서버 공식 문서](https://docs.spring.io/spring-ai/reference/api/mcp/mcp-server-boot-starter-docs.html)
+
+## 채용공고와 검토 메모 저장
+
+같은 `/mcp`에서 `save_job_posting`을 호출할 수 있습니다. AI에게 “이 공고와 지금까지 나눈 검토 내용을 정리해 줘”라고 요청하면 공고 정보와 메모를 한 번에 보낼 수 있습니다.
+
+```json
+{
+  "companyName": "Example",
+  "title": "백엔드 개발자",
+  "sourceUrl": "https://example.com/jobs/backend",
+  "context": "Spring 운영 경험이 공고의 요건에 맞는지 검토함.",
+  "takeaway": "지원 후보로 보관하고 온콜 조건을 확인하기로 함.",
+  "openQuestions": ["온콜 담당 주기는 어떻게 되나요?"]
+}
+```
+
+공고만 저장할 때는 `companyName`, `title`, `sourceUrl`을 전달합니다. 메모를 함께 저장하려면 `context`와 `takeaway`를 모두 전달합니다. `fitPoints`, `concerns`, `openQuestions`, `nextActions`는 선택 목록입니다. AI가 해당 회사의 잡플래닛 기업 페이지를 확인한 경우 `jobPlanetUrl`도 전달할 수 있습니다.
+
+같은 원본 URL로 다시 호출하면 기존 공고에 새 메모가 추가됩니다. 기존 잡플래닛 링크가 비어 있으면 새 호출에서 받은 링크로 채웁니다. 공고와 메모는 `job.postings.directory` 설정이 가리키는 폴더에 공고별 JSON 파일로 저장합니다. 기본 경로는 `./data/job-postings`입니다.

@@ -1,6 +1,6 @@
-package com.example.mcp.note
+package com.gombasan.mcpplayground.note
 
-import com.example.mcp.domain.ConversationNote
+import com.gombasan.mcpplayground.domain.ConversationNote
 import org.springframework.ai.mcp.annotation.McpTool
 import org.springframework.ai.mcp.annotation.McpToolParam
 import org.springframework.stereotype.Component
