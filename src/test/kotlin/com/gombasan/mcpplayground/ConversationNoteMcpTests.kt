@@ -92,6 +92,11 @@ class ConversationNoteMcpTests {
 
     @Test
     fun `MCP saves one posting and appends reviews across calls`() = with(McpSession()) {
+        val empty = result(request(
+            """{"jsonrpc":"2.0","id":0,"method":"tools/call","params":{"name":"list_job_postings","arguments":{}}}""",
+        ))
+        assertFalse(empty.path("isError").asBoolean(), empty.toString())
+        assertEquals(0, mapper.readTree(empty.path("content")[0].path("text").asText()).size())
         val tools = result(request("""{"jsonrpc":"2.0","id":2,"method":"tools/list"}""")).path("tools")
         val tool = tools.first { it.path("name").asText() == "save_job_posting" }
         val schema = tool.path("inputSchema")
@@ -118,6 +123,28 @@ class ConversationNoteMcpTests {
         assertEquals("온콜이 있나요?", latest.path("notes")[0].path("openQuestions")[0].asText())
         assertEquals("https://www.jobplanet.co.kr/companies/123", latest.path("jobPlanetUrl").asText())
         assertTrue(save(6, """, "context":"결론이 없는 기록"""").path("isError").asBoolean())
+
+        val names = tools.iterator().asSequence().map { it.path("name").asText() }.toList()
+        assertTrue("list_job_postings" in names)
+        assertTrue("get_job_posting" in names)
+        val listed = posting(result(request(
+            """{"jsonrpc":"2.0","id":7,"method":"tools/call","params":{"name":"list_job_postings","arguments":{}}}""",
+        )))
+        assertEquals(1, listed.size())
+        assertEquals(first.path("id"), listed[0].path("id"))
+        assertEquals(2, listed[0].path("noteCount").asInt())
+        val detail = posting(result(request(
+            """{"jsonrpc":"2.0","id":8,"method":"tools/call","params":{"name":"get_job_posting","arguments":{"id":"${first.path("id").asText()}"}}}""",
+        )))
+        assertEquals(latest, detail)
+        val missing = result(request(
+            """{"jsonrpc":"2.0","id":9,"method":"tools/call","params":{"name":"get_job_posting","arguments":{"id":"00000000-0000-0000-0000-000000000000"}}}""",
+        ))
+        assertTrue(missing.path("isError").asBoolean())
+        val invalidId = result(request(
+            """{"jsonrpc":"2.0","id":10,"method":"tools/call","params":{"name":"get_job_posting","arguments":{"id":"invalid"}}}""",
+        ))
+        assertTrue(invalidId.path("isError").asBoolean())
 
         Files.list(directory!!.resolve("job-postings")).use { files ->
             val saved = files.toList().single()

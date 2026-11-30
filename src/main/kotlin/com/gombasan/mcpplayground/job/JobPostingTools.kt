@@ -6,9 +6,31 @@ import org.springframework.ai.mcp.annotation.McpToolParam
 import org.springframework.stereotype.Component
 import java.net.URI
 import java.time.LocalDate
+import java.util.UUID
 
 @Component
 class JobPostingTools(private val repository: JobPostingRepository) {
+    @McpTool(
+        name = "list_job_postings",
+        description = "저장된 채용공고 목록을 조회합니다. 회사명, 제목, 원본 URL, 공고 ID와 메모 수를 반환합니다. " +
+            "검토 맥락이나 메모 내용은 목록의 ID로 get_job_posting을 호출해 확인합니다.",
+    )
+    fun listJobPostings(): List<JobPostingSummary> = repository.findAll().map {
+        JobPostingSummary(it.id, it.companyName, it.title, it.sourceUrl, it.notes.size)
+    }
+
+    @McpTool(
+        name = "get_job_posting",
+        description = "공고 ID로 저장된 채용공고 상세와 모든 검토 메모를 조회합니다. " +
+            "이전 대화의 검토 맥락, 결론, 우려, 미확인 질문과 다음 행동을 이어갈 때 사용합니다. " +
+            "ID를 모르면 먼저 list_job_postings를 호출합니다.",
+    )
+    fun getJobPosting(
+        @McpToolParam(description = "list_job_postings에서 반환된 공고 UUID") id: String,
+    ): JobPosting = requireNotNull(repository.findById(UUID.fromString(id))) {
+        "해당 ID의 채용공고를 찾을 수 없습니다. list_job_postings에서 공고 ID를 확인하세요."
+    }
+
     @McpTool(
         name = "save_job_posting",
         description = "사용자가 채용공고나 그 공고에 대해 나눈 대화를 저장해 달라고 할 때 사용합니다. " +
@@ -55,3 +77,11 @@ class JobPostingTools(private val repository: JobPostingRepository) {
         }
     }
 }
+
+data class JobPostingSummary(
+    val id: UUID,
+    val companyName: String,
+    val title: String,
+    val sourceUrl: URI,
+    val noteCount: Int,
+)
