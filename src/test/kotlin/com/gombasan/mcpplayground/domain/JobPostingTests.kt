@@ -1,4 +1,4 @@
-package com.example.mcp.domain
+package com.gombasan.mcpplayground.domain
 
 import java.net.URI
 import kotlin.test.Test

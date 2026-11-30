@@ -1,4 +1,4 @@
-package com.example.mcp
+package com.gombasan.mcpplayground
 
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
@@ -37,13 +37,13 @@ class ConversationNoteMcpTests {
         @JvmStatic
         fun properties(registry: DynamicPropertyRegistry) {
             registry.add("conversation.notes.directory") { directory!!.toString() }
+            registry.add("job.postings.directory") { directory!!.resolve("job-postings").toString() }
         }
     }
 
-    @Test
-    fun `MCP client can discover and save a note and invalid input is rejected`() {
+    private inner class McpSession {
         val client = HttpClient.newHttpClient()
-        var session: String? = null
+        private var session: String? = null
 
         fun request(body: String): HttpResponse<String> {
             val builder = HttpRequest.newBuilder(URI("http://127.0.0.1:$port/mcp"))
@@ -64,11 +64,16 @@ class ConversationNoteMcpTests {
             return mapper.readTree(json).path("result")
         }
 
-        val initialized = request("""{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-03-26","capabilities":{},"clientInfo":{"name":"test","version":"1.0"}}}""")
-        assertEquals("conversation-notes", result(initialized).path("serverInfo").path("name").asText())
-        session = initialized.headers().firstValue("Mcp-Session-Id").orElseThrow()
-        assertTrue(request("""{"jsonrpc":"2.0","method":"notifications/initialized"}""").statusCode() in 200..299)
+        init {
+            val initialized = request("""{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-03-26","capabilities":{},"clientInfo":{"name":"test","version":"1.0"}}}""")
+            assertEquals("conversation-notes", result(initialized).path("serverInfo").path("name").asText())
+            session = initialized.headers().firstValue("Mcp-Session-Id").orElseThrow()
+            assertTrue(request("""{"jsonrpc":"2.0","method":"notifications/initialized"}""").statusCode() in 200..299)
+        }
+    }
 
+    @Test
+    fun `MCP client can discover and save a note and invalid input is rejected`() = with(McpSession()) {
         val tools = result(request("""{"jsonrpc":"2.0","id":2,"method":"tools/list"}""")).path("tools")
         val tool = tools.first { it.path("name").asText() == "save_conversation_note" }
         assertEquals(setOf("topic", "category", "content"),
@@ -82,6 +87,41 @@ class ConversationNoteMcpTests {
 
         val invalid = result(request("""{"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"save_conversation_note","arguments":{"topic":" ","category":"개발","content":"내용"}}}"""))
         assertTrue(invalid.path("isError").asBoolean())
-        Files.list(directory!!).use { assertEquals(1L, it.count()) }
+        Files.list(directory!!).use { files -> assertEquals(1L, files.filter(Files::isRegularFile).count()) }
+    }
+
+    @Test
+    fun `MCP saves one posting and appends reviews across calls`() = with(McpSession()) {
+        val tools = result(request("""{"jsonrpc":"2.0","id":2,"method":"tools/list"}""")).path("tools")
+        val tool = tools.first { it.path("name").asText() == "save_job_posting" }
+        val schema = tool.path("inputSchema")
+        val required = schema.path("required").iterator().asSequence().map { it.asText() }.toSet()
+        assertEquals(setOf("companyName", "title", "sourceUrl"), required)
+
+        fun save(id: Int, additionalArguments: String = ""): JsonNode = result(request(
+            """{"jsonrpc":"2.0","id":$id,"method":"tools/call","params":{"name":"save_job_posting","arguments":{"companyName":"Example","title":"백엔드 개발자","sourceUrl":"https://example.com/jobs/backend"$additionalArguments}}}""",
+        ))
+
+        fun posting(response: JsonNode): JsonNode {
+            assertFalse(response.path("isError").asBoolean(), response.toString())
+            return mapper.readTree(response.path("content")[0].path("text").asText())
+        }
+
+        val first = posting(save(3))
+        assertEquals(0, first.path("notes").size())
+        val reviewed = posting(save(4, """, "context":"첫 검토", "takeaway":"지원 후보", "openQuestions":["온콜이 있나요?"], "jobPlanetUrl":"https://www.jobplanet.co.kr/companies/123""""))
+        val latest = posting(save(5, """, "context":"면접 준비", "takeaway":"Spring 경험 정리""""))
+        assertEquals(first.path("id"), latest.path("id"))
+        assertEquals(reviewed.path("notes")[0], latest.path("notes")[0])
+        val contexts = latest.path("notes").iterator().asSequence().map { it.path("context").asText() }.toList()
+        assertEquals(listOf("첫 검토", "면접 준비"), contexts)
+        assertEquals("온콜이 있나요?", latest.path("notes")[0].path("openQuestions")[0].asText())
+        assertEquals("https://www.jobplanet.co.kr/companies/123", latest.path("jobPlanetUrl").asText())
+        assertTrue(save(6, """, "context":"결론이 없는 기록"""").path("isError").asBoolean())
+
+        Files.list(directory!!.resolve("job-postings")).use { files ->
+            val saved = files.toList().single()
+            assertEquals(latest, mapper.readTree(Files.readString(saved)))
+        }
     }
 }

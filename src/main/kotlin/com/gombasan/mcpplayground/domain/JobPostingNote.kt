@@ -1,4 +1,4 @@
-package com.example.mcp.domain
+package com.gombasan.mcpplayground.domain
 
 import java.time.Instant
 import java.util.UUID

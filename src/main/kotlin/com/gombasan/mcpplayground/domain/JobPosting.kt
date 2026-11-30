@@ -1,4 +1,4 @@
-package com.example.mcp.domain
+package com.gombasan.mcpplayground.domain
 
 import java.net.URI
 import java.time.Instant
@@ -9,18 +9,23 @@ class JobPosting(
     val companyName: String,
     val title: String,
     val sourceUrl: URI,
-    val jobPlanetUrl: URI? = null,
+    jobPlanetUrl: URI? = null,
     val location: String? = null,
     val deadline: LocalDate? = null,
     val summary: String? = null,
     val id: UUID = UUID.randomUUID(),
+    notes: List<JobPostingNote> = emptyList(),
 ) {
-    private val notesById = linkedMapOf<UUID, JobPostingNote>()
+    private val notesById = notes.associateByTo(linkedMapOf()) { it.id }
+
+    var jobPlanetUrl: URI? = jobPlanetUrl
+        private set
 
     val notes: List<JobPostingNote>
         get() = notesById.values.toList()
 
     init {
+        require(notesById.size == notes.size) { "같은 메모 ID를 중복으로 사용할 수 없습니다." }
         require(companyName.isNotBlank()) { "회사명은 비어 있을 수 없습니다." }
         require(title.isNotBlank()) { "공고 제목은 비어 있을 수 없습니다." }
         require(sourceUrl.isHttpUrl()) {
@@ -28,13 +33,7 @@ class JobPosting(
         }
 
         if (jobPlanetUrl != null) {
-            val host = jobPlanetUrl.host.orEmpty().lowercase()
-            require(
-                jobPlanetUrl.isHttpUrl() &&
-                    (host == "jobplanet.co.kr" || host.endsWith(".jobplanet.co.kr")),
-            ) {
-                "잡플래닛 링크는 jobplanet.co.kr의 HTTP 또는 HTTPS 주소여야 합니다."
-            }
+            validateJobPlanetUrl(jobPlanetUrl)
         }
 
         require(location == null || location.isNotBlank()) {
@@ -42,6 +41,13 @@ class JobPosting(
         }
         require(summary == null || summary.isNotBlank()) {
             "요약을 입력하는 경우 공백만 입력할 수 없습니다."
+        }
+    }
+
+    internal fun fillJobPlanetUrl(url: URI?) {
+        if (jobPlanetUrl == null && url != null) {
+            validateJobPlanetUrl(url)
+            jobPlanetUrl = url
         }
     }
 
@@ -81,6 +87,13 @@ class JobPosting(
     }
 
     fun removeNote(noteId: UUID): Boolean = notesById.remove(noteId) != null
+
+    private fun validateJobPlanetUrl(url: URI) {
+        val host = url.host.orEmpty().lowercase()
+        require(url.isHttpUrl() && (host == "jobplanet.co.kr" || host.endsWith(".jobplanet.co.kr"))) {
+            "잡플래닛 링크는 jobplanet.co.kr의 HTTP 또는 HTTPS 주소여야 합니다."
+        }
+    }
 
     private fun URI.isHttpUrl(): Boolean =
         (scheme.equals("http", ignoreCase = true) || scheme.equals("https", ignoreCase = true)) &&
