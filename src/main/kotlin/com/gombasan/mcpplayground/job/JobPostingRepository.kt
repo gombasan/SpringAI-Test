@@ -10,6 +10,7 @@ import java.nio.file.StandardCopyOption.ATOMIC_MOVE
 import java.nio.file.StandardCopyOption.REPLACE_EXISTING
 import java.security.MessageDigest
 import java.util.HexFormat
+import java.util.UUID
 
 @Repository
 class JobPostingRepository(
@@ -17,6 +18,19 @@ class JobPostingRepository(
     @Value("\${job.postings.directory:./data/job-postings}") directory: String,
 ) {
     private val directory = Path.of(directory)
+
+    @Synchronized
+    fun findAll(): List<JobPosting> {
+        if (Files.notExists(directory)) return emptyList()
+        return Files.list(directory).use { files ->
+            files.filter { Files.isRegularFile(it) && it.fileName.toString().endsWith(".json") }
+                .map { objectMapper.readValue(it.toFile(), JobPosting::class.java) }
+                .toList()
+                .sortedWith(compareBy<JobPosting> { it.companyName }.thenBy { it.title }.thenBy { it.id })
+        }
+    }
+
+    fun findById(id: UUID): JobPosting? = findAll().firstOrNull { it.id == id }
 
     @Synchronized
     fun save(candidate: JobPosting, update: (JobPosting) -> Unit): JobPosting {

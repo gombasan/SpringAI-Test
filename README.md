@@ -118,3 +118,10 @@ AI가 아래 인자로 도구를 호출합니다.
 공고만 저장할 때는 `companyName`, `title`, `sourceUrl`을 전달합니다. 메모를 함께 저장하려면 `context`와 `takeaway`를 모두 전달합니다. `fitPoints`, `concerns`, `openQuestions`, `nextActions`는 선택 목록입니다. AI가 해당 회사의 잡플래닛 기업 페이지를 확인한 경우 `jobPlanetUrl`도 전달할 수 있습니다.
 
 같은 원본 URL로 다시 호출하면 기존 공고에 새 메모가 추가됩니다. 기존 잡플래닛 링크가 비어 있으면 새 호출에서 받은 링크로 채웁니다. 공고와 메모는 `job.postings.directory` 설정이 가리키는 폴더에 공고별 JSON 파일로 저장합니다. 기본 경로는 `./data/job-postings`입니다.
+
+## 저장된 채용공고 조회
+
+- `list_job_postings`: 인자 없이 호출하면 저장된 공고의 `id`, `companyName`, `title`, `sourceUrl`, `noteCount`를 회사명·제목·ID 순으로 반환합니다. 저장된 공고가 없으면 빈 목록을 반환합니다.
+- `get_job_posting`: 목록에서 받은 `id`를 전달하면 공고 전체와 모든 검토 메모를 반환합니다. 잘못된 ID나 존재하지 않는 공고 ID는 도구 오류로 반환합니다.
+
+새 대화에서 “저장한 공고를 보여 줘”, “그 공고를 검토할 때 어떤 우려와 질문이 있었지?”라고 요청하면 목록 조회 후 상세 조회로 저장된 검토 맥락을 이어갈 수 있습니다. 저장하지 않은 대화 내용은 조회되지 않습니다.
