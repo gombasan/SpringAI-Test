@@ -1,0 +1,6 @@
+resume:
+  rag:
+    api-key: ${OPENAI_API_KEY:}
+    model: text-embedding-3-small
+    documents-directory: ./data/resumes
+    index-directory: ./data/resume-index
